@@ -1,0 +1,49 @@
+[package]
+name = "readaloud"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# Pinned. Version 2.0.3 skips words that are not in the Kokoro word list
+# (for example "materials", "units"). Version 1.13.8 reads all words.
+sherpa-onnx = "=1.13.8"
+eframe = "0.38"
+rodio = { version = "0.20", default-features = false }
+clipboard-win = "5"
+raw-window-handle = "0.6"
+winreg = "0.56.0"
+sha2 = "0.11.3"
+
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_Threading",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+
+[build-dependencies]
+winresource = "0.1.34"
