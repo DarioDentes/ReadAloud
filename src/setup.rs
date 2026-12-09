@@ -1,7 +1,8 @@
 //! First start: gets the voice model if it is not on the PC, then starts
 //! the speech jobs.
 //!
-//! The download uses curl.exe and tar.exe, which are part of Windows.
+//! The download uses curl.exe, which is part of Windows. The program unpacks
+//! the file itself: tar.exe of Windows cannot read bzip2 on all PCs.
 
 use std::io::Read;
 use std::os::windows::process::CommandExt;
@@ -59,6 +60,25 @@ pub fn spawn(shared: Arc<Shared>) {
 
 fn set(shared: &Shared, setup: Setup) {
     shared.st.lock().unwrap().setup = setup;
+}
+
+/// Reads the download and reports the progress of the unpack.
+struct Counted<'a, R> {
+    inner: R,
+    done: u64,
+    shared: &'a Shared,
+}
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buffer)?;
+        let before = self.done >> 20;
+        self.done += n as u64;
+        if self.done >> 20 != before {
+            set(self.shared, Setup::Unpacking { done: self.done, total: ARCHIVE_BYTES });
+        }
+        Ok(n)
+    }
 }
 
 fn download_and_unpack(shared: &Shared, model_dir: &Path) -> Result<(), String> {
@@ -119,21 +139,15 @@ fn download_and_unpack(shared: &Shared, model_dir: &Path) -> Result<(), String> 
     }
 
     // 3. Unpack.
-    set(shared, Setup::Unpacking);
-    let output = Command::new(system_tool("tar.exe"))
-        .arg("-xjf")
-        .arg(&part)
-        .arg("-C")
-        .arg(data_dir)
-        .creation_flags(CREATE_NO_WINDOW)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("Cannot start tar.exe: {e}"))?;
-    if !output.status.success() || !model_ready(model_dir) {
-        return Err(format!(
-            "Cannot unpack the voice. {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+    set(shared, Setup::Unpacking { done: 0, total: ARCHIVE_BYTES });
+    let file = std::fs::File::open(&part).map_err(|e| format!("Cannot read the download: {e}"))?;
+    let counted = Counted { inner: std::io::BufReader::with_capacity(1 << 20, file), done: 0, shared };
+    let mut archive = tar::Archive::new(bzip2::read::BzDecoder::new(counted));
+    archive
+        .unpack(data_dir)
+        .map_err(|e| format!("Cannot unpack the voice. {e}"))?;
+    if !model_ready(model_dir) {
+        return Err("Cannot unpack the voice. Files are missing after the unpack.".into());
     }
     let _ = std::fs::remove_file(&part);
     Ok(())

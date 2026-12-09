@@ -509,11 +509,12 @@ impl eframe::App for ReaderPanel {
                     ui.label("Checking the download...");
                     ui.add(egui::ProgressBar::new(1.0));
                 }
-                Setup::Unpacking => {
-                    ui.horizontal(|ui| {
-                        ui.spinner();
-                        ui.label("Unpacking the voice. This takes less than one minute.");
-                    });
+                Setup::Unpacking { done, total } => {
+                    ui.label("Unpacking the voice. This takes about one minute.");
+                    ui.add(
+                        egui::ProgressBar::new(*done as f32 / (*total).max(1) as f32)
+                            .show_percentage(),
+                    );
                 }
                 Setup::Failed(error) => {
                     ui.colored_label(ui.visuals().error_fg_color, error);

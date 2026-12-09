@@ -49,7 +49,7 @@ pub enum Setup {
     Idle,
     Downloading { done: u64, total: u64 },
     Checking,
-    Unpacking,
+    Unpacking { done: u64, total: u64 },
     Failed(String),
 }
 
